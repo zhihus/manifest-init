@@ -37,13 +37,13 @@ The single entry point is the script in the Manifest project (source of truth):
 bash "<this-skill>/scripts/init.sh" <project-name> [parent-dir]
 ```
 
-- `<this-skill>` — the directory containing this SKILL.md (`C:/WorkProjects/skills/manifest-init`). The script reads files from the local Manifest framework repository (source of truth, default `C:/WorkProjects/Manifest`, override with the `MANIFEST_ROOT` env var).
+- `<this-skill>` — the directory containing this SKILL.md (`C:/WorkProjects/skills/manifest-init`). The script is self-contained: it reads all installed files from its own `dist/` directory — no external framework repository is needed.
 - `<parent-dir>` — the folder from Step 1 (the user's answer). If they chose the current directory, pass `.`.
 
 What the script does, in one chain:
 1. Creates the project folder (naming rules above).
 2. Creates `.manifest/` and `.manifest/hooks/` in the project root.
-3. Copies files from the Manifest project into `.manifest/` (verification script, hooks) — when they exist.
+3. Copies files from its own `dist/` into the project (verification script, hooks, `commit-rules.md` into the project root) — when they exist.
 4. Activates hooks: `git config core.hooksPath .manifest/hooks`.
 
 Do not reimplement any of these steps manually. If the script fails, report its error output to the user as-is; do not try to do its work by hand.
@@ -51,3 +51,18 @@ Do not reimplement any of these steps manually. If the script fails, report its 
 ## Step 4 — Report
 
 For now: if the script finishes successfully, tell the user briefly that everything was created successfully — everything is OK, no problems. Do not add extra checks, summaries, or report structures: a detailed report is planned but deliberately not implemented yet (it will be designed once the script's checks are significantly developed).
+
+## Step 5 — Registry write (agent, not script)
+
+After the script reports OK, record the connection in the Manifest
+registry — this step is done by you (the agent), never by the script:
+
+1. Read the framework version from `<this-skill>/dist/VERSION`.
+2. Append one entry to `<Manifest>/workflow/connected-projects.md`
+   (default `C:/WorkProjects/Manifest`): project name (kebab-case),
+   path, connect date (ISO `YYYY-MM-DD`), framework version,
+   `status: active` — following the entry format documented in that
+   file.
+3. If the Manifest folder is not reachable, tell the user that the
+   registry write was skipped for this reason and finish successfully
+   anyway — the connection itself is complete.
