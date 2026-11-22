@@ -7,40 +7,29 @@
 # Self-contained: all installed files travel inside this skill's dist/
 # directory — no external framework repository is needed.
 #
-# Usage: init.sh <project-name> [parent-dir]
-#   <project-name>  directory name for the new project (validated below)
-#   [parent-dir]    where to create it (default: current directory)
+# Usage: init.sh [project-dir]
+#   [project-dir]  the project folder to initialize (default: current directory).
+#                  The script never creates a new project folder — .manifest/
+#                  and the shipped files are placed inside the given folder.
 set -euo pipefail
 
 # --- Distribution root: this skill's own dist/ directory ---
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$SKILL_DIR/dist"
 
-if [[ $# -lt 1 ]]; then
-  echo "Usage: init.sh <project-name> [parent-dir]" >&2
-  exit 2
-fi
+PROJECT_DIR="${1:-.}"
 
-PROJECT_NAME="$1"
-PARENT_DIR="${2:-.}"
-
-# --- 1. Naming rules: English, lowercase, kebab-case, no language suffix ---
-if [[ ! "$PROJECT_NAME" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
-  echo "ERROR: project name '$PROJECT_NAME' violates naming rules (English, lowercase, kebab-case, hyphen-separated, no spaces, no language suffix)" >&2
+if [[ ! -d "$PROJECT_DIR" ]]; then
+  echo "ERROR: directory does not exist: $PROJECT_DIR" >&2
   exit 1
 fi
+PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd)"
 
-PROJECT_DIR="$PARENT_DIR/$PROJECT_NAME"
-if [[ -e "$PROJECT_DIR" ]]; then
-  echo "ERROR: directory already exists: $PROJECT_DIR" >&2
-  exit 1
-fi
-
-# --- 2. Project folder and .manifest/ structure ---
+# --- 1. .manifest/ structure inside the project ---
 mkdir -p "$PROJECT_DIR/.manifest/hooks"
 echo "created: $PROJECT_DIR/.manifest/hooks"
 
-# --- 3. Copy files from the local distribution when they exist ---
+# --- 2. Copy files from the local distribution when they exist ---
 # Add a new line here to ship a new file; the skill does not change.
 copy_if_exists() {
   local src="$1" dest="$2"
@@ -52,9 +41,20 @@ copy_if_exists() {
 
 copy_if_exists "$DIST_DIR/verify.sh" "$PROJECT_DIR/.manifest/"
 copy_if_exists "$DIST_DIR/hooks/." "$PROJECT_DIR/.manifest/hooks/"
-copy_if_exists "$DIST_DIR/commit-rules.md" "$PROJECT_DIR/"
+# commit-rules.md lives in the project root and may carry the user's own
+# edits: never overwrite silently — warn and keep the existing file.
+if [[ -e "$DIST_DIR/commit-rules.md" ]]; then
+  if [[ -e "$PROJECT_DIR/commit-rules.md" ]] && ! cmp -s "$DIST_DIR/commit-rules.md" "$PROJECT_DIR/commit-rules.md"; then
+    echo "warning: $PROJECT_DIR/commit-rules.md already exists and differs from the distribution version — keeping the existing file untouched"
+  else
+    cp "$DIST_DIR/commit-rules.md" "$PROJECT_DIR/commit-rules.md"
+    echo "copied: $DIST_DIR/commit-rules.md -> $PROJECT_DIR/"
+  fi
+fi
+# Hooks must be executable regardless of the host platform's permission bits.
+chmod +x "$PROJECT_DIR/.manifest/hooks/"* "$PROJECT_DIR/.manifest/verify.sh" 2>/dev/null || true
 
-# --- 4. Activate hooks ---
+# --- 3. Activate hooks ---
 if git -C "$PROJECT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git -C "$PROJECT_DIR" config core.hooksPath .manifest/hooks
   echo "hooks activated: core.hooksPath = .manifest/hooks"

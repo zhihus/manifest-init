@@ -21,24 +21,43 @@ external framework path.
 
 ### Requirement: distribution contents
 
-The distribution MUST contain: `dist/verify.sh`, `dist/hooks/*`,
-`dist/commit-rules.md` (universal commit message rules),
-`dist/VERSION` (framework version stamped at build). It MUST NOT
-contain the Manifest's own dev infrastructure `scripts/verify.sh` and
-`scripts/hooks/*` (roadmap §1.6).
+The distribution MUST contain: `dist/verify.sh`, `dist/hooks/*`
+(`pre-commit`, `commit-msg`), `dist/commit-rules.md` (universal
+commit message rules), `dist/VERSION` (framework version stamped at
+build). The connected-project `verify.sh` and hooks are new
+framework files for connected projects; the distribution MUST NOT
+contain the Manifest project's own dev infrastructure
+(`scripts/verify.sh`, `scripts/hooks/*` of the Manifest repository,
+roadmap §1.6).
 
 #### Scenario: contents check
 
 - **WHEN** the distribution is inspected
-- **THEN** commit rules and VERSION are present and no file equals
-  the Manifest's `scripts/verify.sh` or `scripts/hooks/*`
+- **THEN** commit rules, VERSION, verify.sh and the hooks are
+  present, and no file equals the Manifest's own
+  `scripts/verify.sh` or `scripts/hooks/*`
+
+### Requirement: init targets an existing directory
+
+`init.sh [project-dir]` MUST initialize the given existing directory
+(default: the current directory). It MUST NOT create a new project
+folder and MUST NOT ask for or validate a project name.
+
+#### Scenario: fresh init
+
+- **WHEN** init runs against an existing project directory
+- **THEN** `.manifest/` with hooks is created there and
+  `commit-rules.md` exists in the project root
 
 ### Requirement: commit rules in the project root
 
 On init, `dist/commit-rules.md` MUST be copied to
-`<project-root>/commit-rules.md`.
+`<project-root>/commit-rules.md` unless a differing copy already
+exists there.
 
-#### Scenario: fresh init
+#### Scenario: repeat init with a user-edited copy
 
-- **WHEN** init creates a new project
-- **THEN** `commit-rules.md` exists in the project root
+- **WHEN** init runs in a project where `commit-rules.md` differs
+  from the distribution copy
+- **THEN** the existing file is kept untouched and a warning is
+  printed; no silent overwrite

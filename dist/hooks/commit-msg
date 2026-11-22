@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Manifest commit-msg: validates the commit message against
+# commit-rules.md §1 (format `<type>(<scope>): <subject>`).
+# Usage: commit-msg <message-file>. Exit codes: 0 OK, 1 FAIL.
+set -euo pipefail
+
+MSG_FILE="$1"
+SUBJECT="$(head -n 1 "$MSG_FILE")"
+
+# Merge, revert and fixup commits bypass the format rules.
+case "$SUBJECT" in
+  "Merge "*|"Revert "*|"fixup!"*|*"squash!"*) exit 0 ;;
+esac
+
+TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+# Subject: English (ASCII) only — lowercase start, no uppercase, no
+# trailing period, up to 50 characters.
+PATTERN="^(${TYPES})(\\([a-z0-9._/-]+\\))?(!)?: [a-z0-9][a-z0-9 .,'\"()/:;+_&=-]{0,49}$"
+
+if [[ ! "$SUBJECT" =~ $PATTERN ]]; then
+  cat >&2 <<EOF
+commit-msg: FAIL: commit message does not follow commit-rules.md (§1)
+
+  subject: "$SUBJECT"
+  format:  <type>(<scope>): <subject>
+
+  rules:
+    - type: one of feat fix docs style refactor perf test build ci chore revert
+    - scope: optional, short lowercase identifier
+    - breaking change: mark with "!" after type/scope (plus a BREAKING CHANGE footer)
+    - subject: English, imperative mood, lowercase, singular, no trailing period, up to 50 characters
+EOF
+  exit 1
+fi
+exit 0
