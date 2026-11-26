@@ -55,3 +55,8 @@ registry — this step is done by you (the agent), never by the script:
 4. If the Manifest folder is not reachable, tell the user that the
    registry write was skipped for this reason and finish successfully
    anyway — the connection itself is complete.
+
+
+## Repository development
+
+This skill is maintained as an independent project. Contributor and agent rules for local development and distilled publication are in [AGENTS.md](AGENTS.md) and [the project publication policy](docs/project-boundaries-and-publication.md). These links describe repository maintenance; they do not add runtime steps to project initialization.
